@@ -1,0 +1,28 @@
+# Build outputs
+/build/
+/dist/
+/release/
+/tools/bin/
+*.exe
+*.obj
+*.pdb
+*.ilk
+*.log
+*.user
+*.autosave
+CMakeUserPresets.json
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.vcxproj*
+*.sln
+
+# Local reverse-engineering materials and screenshots (never publish)
+/reverse/
+/_remote_check/
+**/__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

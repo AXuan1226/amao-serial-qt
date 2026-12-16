@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="resources/app.ico">app.ico</file>
+        <file alias="resources/clock_bg.png">clock_bg.png</file>
+    </qresource>
+</RCC>
