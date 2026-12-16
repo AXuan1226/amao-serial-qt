@@ -75,6 +75,28 @@ bool readAt(HANDLE file, std::uint64_t offset, void *buffer, DWORD bytes)
     return true;
 }
 
+bool findFooter(HANDLE self, std::uint64_t fileSize, Footer &footer)
+{
+    constexpr std::uint64_t kScanBytes = 1024 * 1024;
+    const std::uint64_t tailSize = fileSize < kScanBytes ? fileSize : kScanBytes;
+    if (tailSize < sizeof(Footer))
+        return false;
+    std::vector<unsigned char> tail(static_cast<size_t>(tailSize));
+    if (!readAt(self, fileSize - tailSize, tail.data(), static_cast<DWORD>(tail.size())))
+        return false;
+    for (size_t i = tail.size() - sizeof(Footer) + 1; i-- > 0;) {
+        if (std::memcmp(tail.data() + i, kFooterMagic, 8) != 0)
+            continue;
+        Footer candidate{};
+        std::memcpy(&candidate, tail.data() + i, sizeof(Footer));
+        if (candidate.payloadStart < candidate.dirOffset + candidate.dirSize)
+            continue;
+        footer = candidate;
+        return true;
+    }
+    return false;
+}
+
 std::wstring utf8ToWide(const std::string &text)
 {
     if (text.empty())
@@ -259,9 +281,7 @@ int run()
         return 1;
     }
     Footer footer{};
-    if (!readAt(self, static_cast<std::uint64_t>(fileSize.QuadPart) - sizeof(Footer),
-                &footer, sizeof(Footer)) ||
-        std::memcmp(footer.magic, kFooterMagic, 8) != 0) {
+    if (!findFooter(self, static_cast<std::uint64_t>(fileSize.QuadPart), footer)) {
         CloseHandle(self);
         showError(L"未找到内置运行库数据");
         return 1;

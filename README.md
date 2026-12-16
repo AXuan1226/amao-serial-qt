@@ -33,6 +33,21 @@ AmaoSerialQt.exe
 - 设置保存在 `%APPDATA%\AmaoSerialQt\AmaoSerialQt.ini`。
 - 首次运行且本程序尚无配置时，会自动读取原版保存在注册表 `HKCU\Software\VB and VBA Program Settings\SerialPort1\...` 的配置（串口、发送内容、校验方式、字节序等），使其与继续使用原版时的状态一致。
 
+### Windows SmartScreen 提示说明
+
+如果下载或复制后 Windows 弹出“Windows 已保护你的电脑 / Microsoft Defender SmartScreen 阻止了无法识别的应用启动”，这是因为发布文件**尚未进行受信任的代码签名**，或浏览器/传输工具给文件添加了 Mark-of-the-Web（Zone.Identifier）。SmartScreen 属于系统安全策略，无法在程序代码里绕过。
+
+- 本地临时解决（去掉下载标记）：
+  - 右键 `AmaoSerialQt.exe` → 属性 → 常规 → 勾选“解除锁定” → 确定；
+  - 或在 PowerShell 中执行：
+    ```powershell
+    Unblock-File .\AmaoSerialQt.exe
+    ```
+- 若提示“更多信息”，可点击后选择“仍要运行”（请确认文件来自本仓库的官方 Release）。
+- 面向所有用户彻底消除该提示：需要为发布文件购买并配置**受信任的代码签名证书**（Azure Trusted Signing、OV/EV 代码签名证书等）。EV 证书通常可较快建立 SmartScreen 信誉；开源项目也可关注 SignPath Foundation 等免费签名服务。
+
+本仓库的打包脚本已支持可选的代码签名（见下文“重新生成单文件 exe”），配置证书后即可自动签名最终单文件和内嵌主程序。
+
 ## 功能特性
 
 - 串口参数：COM1~COM20、波特率 110~921600、数据位 5~8、校验位、停止位 1 / 1.5 / 2
@@ -113,6 +128,22 @@ python tools\package_single_exe.py
 ```
 
 说明：`launcher/launcher.cpp` 为纯 Win32 自解压启动器（静态链接 CRT，不依赖 Qt）；`tools/package_single_exe.py` 会把 Qt DLL、MSVC 运行库、`platforms/qwindows.dll`、`imageformats/qico.dll`、`translations/qt_zh_CN.qm` 及主程序追加到启动器末尾，生成 `release\AmaoSerialQt.exe`。
+
+如需签名，可在打包前设置以下环境变量，脚本会在打包时自动调用 `signtool.exe`：
+
+```powershell
+# 方式一：使用证书存储中的代码签名证书（推荐）
+$env:SIGN_CERT_SHA1 = "你的证书 SHA1 指纹"
+$env:SIGNTOOL = "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe"
+python tools\package_single_exe.py
+
+# 方式二：使用 PFX 文件
+$env:SIGN_PFX = "C:\path\to\cert.pfx"
+$env:SIGN_PFX_PASSWORD = "cert-password"
+python tools\package_single_exe.py
+```
+
+启动器已支持在文件尾部追加 Authenticode 签名数据（会从文件末尾向前扫描定位内嵌运行库目录），因此签名不会影响自解压启动。
 
 ### 重新生成图标和辅助时钟背景
 

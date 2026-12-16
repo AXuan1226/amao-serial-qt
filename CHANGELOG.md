@@ -22,6 +22,8 @@ All notable changes to this project are documented in this file.
 - Auxiliary clock, advanced receive delay settings, notes, help and about
   dialogs recreated at the original sizes and positions.
 - Single-file Windows executable launcher with embedded Qt runtime.
+- Optional Authenticode signing support in the packaging script; the launcher
+  tolerates trailing signature data when locating the embedded payload.
 - Protocol unit tests (CRC vectors, checksum byte order, hex parsing,
   auto-increment, GBK codec).
 - Original project attribution in the title, interface and About/Notes

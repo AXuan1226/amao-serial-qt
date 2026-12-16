@@ -47,12 +47,44 @@ def build_launcher() -> Path:
     return exe
 
 
+def sign_file(path: Path) -> None:
+    thumbprint = os.environ.get("SIGN_CERT_SHA1", "").strip()
+    pfx = os.environ.get("SIGN_PFX", "").strip()
+    if not thumbprint and not pfx:
+        return
+    signtool = Path(os.environ.get(
+        "SIGNTOOL",
+        r"C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe",
+    ))
+    if not signtool.exists():
+        raise SystemExit(f"signtool not found: {signtool}")
+    args = [str(signtool), "sign", "/fd", "SHA256",
+            "/tr", os.environ.get("SIGN_TIMESTAMP_URL", "http://timestamp.digicert.com"),
+            "/td", "SHA256"]
+    if thumbprint:
+        args += ["/sha1", thumbprint]
+    else:
+        args += ["/f", pfx, "/p", os.environ.get("SIGN_PFX_PASSWORD", "")]
+    args.append(str(path))
+    result = subprocess.run(args, capture_output=True)
+    if result.returncode != 0:
+        sys.stdout.write(result.stdout.decode("utf-8", errors="replace"))
+        sys.stderr.write(result.stderr.decode("utf-8", errors="replace"))
+        raise SystemExit(f"signing failed: {path}")
+    print(f"signed: {path}")
+
+
 def collect_payload(dist: Path) -> list[tuple[str, Path]]:
     files: list[tuple[str, Path]] = []
     app_exe = ROOT / "build" / "AmaoSerialQt.exe"
     if not app_exe.exists():
         raise SystemExit(f"missing built app: {app_exe}")
-    files.append(("AmaoSerialQtApp.exe", app_exe))
+    stage_dir = ROOT / "tools" / "bin"
+    stage_dir.mkdir(parents=True, exist_ok=True)
+    staged_app = stage_dir / "AmaoSerialQtApp.exe"
+    shutil.copyfile(app_exe, staged_app)
+    sign_file(staged_app)
+    files.append(("AmaoSerialQtApp.exe", staged_app))
 
     for name in ("Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll", "Qt6SerialPort.dll", "Qt6Core5Compat.dll"):
         files.append((name, dist / name))
@@ -118,6 +150,7 @@ def main() -> int:
     shutil.copyfile(launcher, out_exe)
     files = collect_payload(dist)
     build_payload(files, out_exe)
+    sign_file(out_exe)
     total = out_exe.stat().st_size
     print(f"single exe: {out_exe} ({total} bytes, {total / 1024 / 1024:.1f} MiB)")
     for rel, src in files:
